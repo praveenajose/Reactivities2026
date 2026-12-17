@@ -1,38 +1,85 @@
-import { Box, Paper, TextField, Typography, Button } from "@mui/material";
+import { Box, Paper, Typography, Button } from "@mui/material";
 import { useActivities } from "../../../lib/hooks/useActivities";
 import { useNavigate, useParams } from "react-router";
+import { useForm } from "react-hook-form";
+import { useEffect } from "react";
+import {
+  activitySchema,
+  type ActivitySchema,
+} from "../../../lib/schemas/activitySchema";
+import { zodResolver } from "@hookform/resolvers/zod";
+import TextInput from "../../../app/shared/components/TextInput";
+import SelectInput from "../../../app/shared/components/SelectInput";
+import { categoryOptions } from "./categoryOptions";
+import DateTimeInput from "../../../app/shared/components/DateTimeInput";
+import type { z } from "zod";
+import LocationInput from "../../../app/shared/components/LocationInput";
 
-const today = new Date().toISOString().split("T")[0];
+//const today = new Date().toISOString().split("T")[0];
 
 export default function ActivityForm() {
+  const { reset, handleSubmit, control } = useForm<
+    z.input<typeof activitySchema>,
+    any,
+    ActivitySchema
+  >({
+    mode: "onTouched",
+    resolver: zodResolver(activitySchema),
+  });
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   // Use the useActivities hook to access the updateActivity mutation
   const { createActivity, updateActivity, activity, isActivityLoading } =
     useActivities(id);
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    // Handle form submission logic here
-    const formData = new FormData(event.currentTarget);
-    const data: { [key: string]: string } = {};
-    formData.forEach((value, key) => {
-      data[key] = value.toString();
-    });
-
-    //console.log(activity);
-
-    if (activity) {
-      data.id = activity.id;
-      await updateActivity.mutateAsync(data as unknown as Activity); // Call the updateActivity mutation
-      navigate(`/activities/${activity.id}`); // Navigate to the activity details page after updating
-    } else {
-      createActivity.mutateAsync(data as unknown as Activity, {
-        onSuccess: (id) => {
-          navigate(`/activities/${id}`); // Navigate to the activity details page after creating
+  useEffect(() => {
+    if (activity)
+      reset({
+        ...activity,
+        location: {
+          venue: activity.venue,
+          city: activity.city,
+          latitude: activity.latitude,
+          longitude: activity.longitude,
         },
-      }); // Call the createActivity mutation
+      });
+  }, [activity, reset]);
+
+  const onSubmit = async (data: ActivitySchema) => {
+    console.log(activity);
+    console.log(data);
+    const { location, ...restOfActivityInputs } = data;
+    const flattendData = { ...location, ...restOfActivityInputs };
+    console.log(location);
+    console.log(restOfActivityInputs);
+    console.log(flattendData);
+    try {
+      if (activity) {
+        // Call the updateActivity mutation
+        await updateActivity.mutateAsync(
+          { ...activity, ...flattendData },
+          {
+            onSuccess: () => navigate(`/activities/${activity.id}`), // Navigate to the activity details page after updating
+          },
+        );
+      } else {
+        // Call the createActivity mutation
+        await createActivity.mutateAsync(
+          {
+            ...flattendData,
+            id: "",
+            isCancelled: false,
+            city: flattendData.city ?? "",
+          },
+          {
+            onSuccess: (id) => {
+              navigate(`/activities/${id}`); // Navigate to the activity details page after creating
+            },
+          },
+        );
+      }
+    } catch (error) {
+      console.log(error);
     }
   };
 
@@ -45,57 +92,31 @@ export default function ActivityForm() {
       </Typography>
       <Box
         component="form"
-        onSubmit={handleSubmit}
+        onSubmit={handleSubmit(onSubmit)}
         sx={{ display: "flex", flexDirection: "column", gap: 3 }}
       >
-        <TextField
-          label="Title"
-          name="title"
-          variant="outlined"
-          fullWidth
-          defaultValue={activity?.title}
-        />
-        <TextField
+        <TextInput label="Title" name="title" control={control} />
+        <TextInput
           label="Description"
           name="description"
-          variant="outlined"
-          fullWidth
+          control={control}
           multiline
           rows={3}
-          defaultValue={activity?.description}
         />
-        <TextField
-          label="Category"
-          name="category"
-          variant="outlined"
-          fullWidth
-          defaultValue={activity?.category}
-        />
-        <TextField
-          label="Date"
-          name="date"
-          variant="outlined"
-          fullWidth
-          type="date"
-          defaultValue={
-            activity?.date
-              ? new Date(activity.date).toISOString().split("T")[0]
-              : today
-          }
-        />
-        <TextField
-          label="City"
-          name="city"
-          variant="outlined"
-          fullWidth
-          defaultValue={activity?.city}
-        />
-        <TextField
-          label="Venue"
-          name="venue"
-          variant="outlined"
-          fullWidth
-          defaultValue={activity?.venue}
+        <Box sx={{ display: "flex", justifyContent: "end", gap: 3 }}>
+          <SelectInput
+            items={categoryOptions}
+            label="Category"
+            name="category"
+            control={control}
+          />
+          <DateTimeInput label="Date" name="date" control={control} />
+        </Box>
+
+        <LocationInput
+          label="Enter the location"
+          name="location"
+          control={control}
         />
         <Box sx={{ display: "flex", justifyContent: "end", gap: 3 }}>
           <Button color="inherit" onClick={() => navigate("/activities")}>

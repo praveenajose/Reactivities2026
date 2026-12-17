@@ -13,6 +13,7 @@ import Card from "@mui/material/Card";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import PlaceIcon from "@mui/icons-material/Place";
 import { formatDate } from "../../../lib/util/util";
+import type { Activity } from "../../../lib/types";
 
 type Props = {
   activity: Activity;
